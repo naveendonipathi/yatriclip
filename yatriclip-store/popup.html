@@ -7,11 +7,17 @@
 </head>
 <body>
   <header>
-    <h1>YatriClip</h1>
+    <div class="header-top">
+      <h1>YatriClip</h1>
+      <div class="header-btns">
+        <button id="lockNowBtn" class="link" hidden>Lock</button>
+        <button id="pinBtn" class="link">PIN lock</button>
+      </div>
+    </div>
     <p>Click a value to copy it, then paste it into the form yourself. Details stay on this device.</p>
   </header>
   <main id="app"></main>
-  <footer>
+  <footer id="footer">
     <button id="exportBtn" class="link">Export backup</button>
     <button id="importBtn" class="link">Import backup</button>
     <button id="clearBtn" class="link danger">Clear all data</button>

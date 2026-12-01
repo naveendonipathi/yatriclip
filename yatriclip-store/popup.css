@@ -19,27 +19,43 @@
 body { margin: 0; min-width: 300px; width: auto; background: var(--bg); color: var(--ink);
   font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
 header { padding: 14px 16px 8px; }
-h1 { margin: 0 0 2px; font-size: 18px; }
+.header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 2px; }
+.header-btns { display: flex; gap: 4px; align-items: center; }
+h1 { margin: 0; font-size: 18px; }
 header p { margin: 0; color: var(--muted); font-size: 12.5px; }
 main { padding: 0 12px 8px; }
 h2 { font-size: 13px; margin: 14px 4px 6px; color: var(--muted); font-weight: 600; }
+.profile-bar { display: flex; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.profile-bar select { flex: 1; min-width: 0; }
+.section-head { display: flex; justify-content: space-between; align-items: center; margin: 14px 4px 6px; gap: 8px; }
+.section-head h2 { margin: 0; }
+.section-tools { display: flex; gap: 2px; align-items: center; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
-.card-head { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
-.card-head strong { font-size: 14px; }
-.head-btns { display: flex; gap: 6px; }
+.card.dimmed { opacity: 0.65; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 0; }
+.card-title { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+.card-title strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-title input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.head-btns { display: flex; gap: 4px; flex: none; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
 .row:first-of-type { border-top: 0; }
+.row.active { background: rgba(242, 182, 50, 0.16); border-left: 3px solid var(--mark); padding-left: 7px; margin-left: -10px; padding-right: 4px; border-radius: 4px; }
 .row .label { color: var(--muted); font-size: 12px; width: 74px; flex: none; }
 .row .val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .val.empty { color: var(--muted); font-style: italic; }
 button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 4px 10px; }
-button:hover { border-color: var(--accent); }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.icon-btn { padding: 4px 6px; font-size: 12px; line-height: 1.2; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 button.link { border: 0; background: none; color: var(--accent); padding: 4px 6px; font-size: 12.5px; }
 button.link.danger { color: var(--danger); }
 .actions { display: flex; gap: 6px; margin: 6px 0 4px; }
 .actions button { flex: 1; }
+.order-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); margin: 6px 2px 2px; }
+.order-row select { padding: 4px 6px; font-size: 12.5px; }
+.sub-label { font-size: 11.5px; color: var(--muted); margin: 10px 4px 4px; font-weight: 600; }
 .stepper { position: sticky; top: 0; z-index: 2; margin: 0 -12px 8px; padding: 10px 16px; background: var(--accent); color: var(--accent-ink);
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-bottom: 3px solid var(--mark); }
 .stepper .txt { flex: 1 1 100%; min-width: 0; font-size: 13px; }
@@ -48,9 +64,16 @@ button.link.danger { color: var(--danger); }
 .stepper #stepNext { flex: 2; white-space: nowrap; }
 form { padding: 6px 0 8px; display: grid; gap: 8px; }
 label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); }
+label.check-label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); cursor: pointer; }
+label.check-label input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.field-toggles { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 6px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+.field-toggles label { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; font-size: 12px; color: var(--ink); cursor: pointer; }
+.field-toggles input[type="checkbox"] { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
 input, select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+.hint { margin: 0; font-size: 12px; color: var(--muted); }
 .empty-state { padding: 14px 6px; color: var(--muted); text-align: center; }
-footer { display: flex; justify-content: space-between; padding: 6px 10px 12px; border-top: 1px solid var(--line); margin: 0 12px; }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; padding: 6px 10px 12px; border-top: 1px solid var(--line); margin: 0 12px; }
+footer[hidden] { display: none; }
 #toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 10; max-width: calc(100vw - 24px); text-align: center; background: var(--ink); color: var(--bg);
   padding: 6px 12px; border-radius: 16px; font-size: 12.5px; opacity: 0; pointer-events: none; transition: opacity .15s; }
 #toast.show { opacity: 1; }

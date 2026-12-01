@@ -20,12 +20,14 @@ YatriClip is a small helper for people who book travel or visit tickets for a gr
 Save each person's details once. Then open the side panel, click Copy next to any value, and paste it into the form yourself.
 
 What you can do
+- Create and switch between trip profiles (e.g., Family, Parents, Group Trip) and duplicate or rename them.
 - Save contact details: mobile, email, city, state, country, pincode.
-- Save any number of people: full name, age, gender, ID type, ID number.
-- Copy any single value with one click.
-- Use "Step through all" to copy values one after another, in order.
+- Save people (up to 500 per profile): full name, age, gender, ID type, ID number.
+- Check which fields to show (both Contact and Pilgrim fields), check which people to include, reorder cards up or down, and choose Contact-first or Pilgrims-first order.
+- Copy any single value with one click, or use "Copy summary" for a formatted text summary.
+- Step through selected values in order with active row highlighting, Copy and next, Skip, and Stop.
 - Open the panel from the toolbar or with Alt+Shift+Y. The side panel stays open while you click around a page.
-- Export and import a backup file, or clear everything with one button.
+- Export and import backups (optionally encrypted with AES-GCM using your passphrase), or lock the panel with an optional local PIN.
 
 Built to be private
 - All details stay in your browser on your device.
@@ -35,8 +37,8 @@ Built to be private
 
 Good to know
 - Works in Chrome or Edge 116 or newer on desktop. It does not run in mobile browsers.
-- Saved details are not encrypted. Do not use it on a shared computer, and use "Clear all data" when finished.
-- The backup file is plain text and contains ID numbers. Keep it private.
+- Saved details in browser storage are not encrypted (the optional PIN lock hides the UI locally). Do not use it on a shared computer, and use "Clear all data" when finished.
+- Unencrypted backup files are plain text and contain ID numbers; use an export passphrase or keep the file private.
 
 Independent tool. Not affiliated with, endorsed by, or connected to any temple authority or booking website.
 
