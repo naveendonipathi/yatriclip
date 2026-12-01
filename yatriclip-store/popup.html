@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>YatriClip</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>YatriClip</h1>
+    <p>Click a value to copy it, then paste it into the form yourself. Details stay on this device.</p>
+  </header>
+  <main id="app"></main>
+  <footer>
+    <button id="exportBtn" class="link">Export backup</button>
+    <button id="importBtn" class="link">Import backup</button>
+    <button id="clearBtn" class="link danger">Clear all data</button>
+  </footer>
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
