@@ -1,52 +1,23 @@
-const FIELDS = [
-  { key: 'name', label: 'Full name' },
-  { key: 'age', label: 'Age' },
-  { key: 'gender', label: 'Gender' },
-  { key: 'idType', label: 'ID type' },
-  { key: 'idNumber', label: 'ID number', sensitive: true }
-];
-const CONTACT = [
-  { key: 'mobile', label: 'Mobile' },
-  { key: 'email', label: 'Email' },
-  { key: 'city', label: 'City' },
-  { key: 'state', label: 'State' },
-  { key: 'country', label: 'Country' },
-  { key: 'pincode', label: 'Pincode' }
-];
-const MAX_PILGRIMS = 500;
-const MAX_PROFILES = 50;
-const PBKDF2_ITERS = 150000;
+const PBKDF2_ITERS = 600000;
+const MIN_ITERS = 10000;
+const MAX_ITERS = 2000000;
+const MIN_LOCK_LEN = 6;
 const IDLE_LOCK_MS = 5 * 60 * 1000;
-const GENDERS = ['', 'Male', 'Female', 'Other'];
-const ID_TYPES = ['', 'Aadhaar', 'Passport', 'PAN', 'Voter ID', 'Driving licence'];
-
-const s = v => (typeof v === 'string' ? v : '');
-const emptyContact = () => Object.fromEntries(CONTACT.map(c => [c.key, '']));
-const makeProfile = (name = 'Default') => ({
-  id: crypto.randomUUID(),
-  name,
-  stepOrder: 'contact-first',
-  visibleContactFields: CONTACT.map(c => c.key),
-  visibleFields: FIELDS.map(f => f.key),
-  contact: emptyContact(),
-  pilgrims: []
-});
-const defaultState = () => {
-  const p = makeProfile('Default');
-  return { version: 2, activeProfileId: p.id, profiles: [p], pinHash: null, autoLock: true };
-};
 
 let state = defaultState();
 let editing = null;       // pilgrim id, 'contact', or 'new'
-let panel = null;         // 'profiles', 'export', 'import-decrypt', 'pin', or null
+let panel = null;         // 'profiles', 'widget', 'export', 'import-decrypt', 'pin', or null
 let fieldsPanel = null;   // 'contact', 'pilgrims', or null
 let pendingImport = null; // encrypted backup awaiting passphrase
 let queue = [];
 let qi = 0;
+let stepScope = 'all';
 let locked = false;
+let grantedOrigins = [];
 
 const app = document.getElementById('app');
 const footerEl = document.getElementById('footer');
+const floatBtn = document.getElementById('floatBtn');
 const lockNowBtn = document.getElementById('lockNowBtn');
 const pinBtn = document.getElementById('pinBtn');
 const toastEl = document.getElementById('toast');
@@ -163,80 +134,54 @@ async function encryptJson(obj, passphrase) {
   };
 }
 async function decryptJson(env, passphrase) {
+  const iters = env.iterations === undefined ? PBKDF2_ITERS : Number(env.iterations);
+  if (!Number.isInteger(iters) || iters < MIN_ITERS || iters > MAX_ITERS) throw new Error('bad');
   const salt = fromBase64(env.salt);
   const iv = fromBase64(env.iv);
   const cipher = fromBase64(env.data);
-  const key = await deriveAesKey(passphrase, salt, env.iterations || PBKDF2_ITERS, ['decrypt']);
+  const key = await deriveAesKey(passphrase, salt, iters, ['decrypt']);
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
   return JSON.parse(new TextDecoder().decode(plain));
 }
 
-// State normalization & persistence
-function cleanContact(c) {
-  return Object.fromEntries(CONTACT.map(x => [x.key, s(c?.[x.key])]));
-}
-function cleanPilgrims(list) {
-  return (Array.isArray(list) ? list : []).slice(0, MAX_PILGRIMS).map(p => ({
-    id: s(p?.id) || crypto.randomUUID(),
-    name: s(p?.name),
-    age: s(p?.age),
-    gender: s(p?.gender),
-    idType: s(p?.idType),
-    idNumber: s(p?.idNumber),
-    selected: p?.selected !== false
-  }));
-}
-function cleanVisible(arr, defs) {
-  const valid = defs.map(d => d.key);
-  if (!Array.isArray(arr)) return valid;
-  const kept = valid.filter(k => arr.includes(k));
-  return kept.length ? kept : valid;
-}
-function partitionPilgrims(prof) {
-  const sel = [];
-  const unsel = [];
-  for (const p of prof.pilgrims) (p.selected !== false ? sel : unsel).push(p);
-  prof.pilgrims = [...sel, ...unsel];
-}
-function cleanProfile(p, fallbackName = 'Default') {
-  const prof = {
-    id: s(p?.id) || crypto.randomUUID(),
-    name: s(p?.name).trim() || fallbackName,
-    stepOrder: p?.stepOrder === 'pilgrims-first' ? 'pilgrims-first' : 'contact-first',
-    visibleContactFields: cleanVisible(p?.visibleContactFields, CONTACT),
-    visibleFields: cleanVisible(p?.visibleFields, FIELDS),
-    contact: cleanContact(p?.contact),
-    pilgrims: cleanPilgrims(p?.pilgrims)
-  };
-  partitionPilgrims(prof);
-  return prof;
-}
-function normalizeState(raw) {
-  if (!raw || typeof raw !== 'object') return defaultState();
-  let profiles;
-  if (Array.isArray(raw.profiles) && raw.profiles.length) {
-    profiles = raw.profiles.slice(0, MAX_PROFILES).map((p, i) => cleanProfile(p, 'Trip ' + (i + 1)));
-  } else {
-    profiles = [cleanProfile({ contact: raw.contact, pilgrims: raw.pilgrims }, 'Default')];
-  }
-  const activeProfileId = profiles.some(p => p.id === raw.activeProfileId) ? raw.activeProfileId : profiles[0].id;
-  const pinHash = raw.pinHash?.salt && raw.pinHash?.hash ? raw.pinHash : null;
-  return { version: 2, activeProfileId, profiles, pinHash, autoLock: raw.autoLock !== false };
+const activeProfile = () => activeProfileFrom(state);
+const buildQueue = (scope = 'all') => buildQueueForProfile(activeProfile(), scope);
+
+function syncStepperSession() {
+  const payload = queue.length
+    ? { active: true, profileId: activeProfile().id, scope: stepScope, index: qi }
+    : null;
+  chrome.storage.session.set({ stepper: payload }).catch(() => {});
+  chrome.runtime.sendMessage({ type: 'widget:broadcast' }).catch(() => {});
 }
 
-const activeProfile = () => state.profiles.find(p => p.id === state.activeProfileId) || state.profiles[0];
-const activeContactDefs = prof => CONTACT.filter(c => prof.visibleContactFields.includes(c.key));
-const activeFieldDefs = prof => FIELDS.filter(f => prof.visibleFields.includes(f.key));
-const persist = () => chrome.storage.local.set({ data: state });
+function clearQueue() {
+  queue = [];
+  qi = 0;
+  syncStepperSession();
+}
+
+function persist() {
+  chrome.storage.local.set({ data: state }).then(() => {
+    chrome.runtime.sendMessage({ type: 'widget:broadcast' }).catch(() => {});
+  }).catch(() => {});
+}
+
+async function loadGrantedOrigins() {
+  try {
+    const { origins = [] } = await chrome.permissions.getAll();
+    grantedOrigins = origins;
+  } catch { grantedOrigins = []; }
+}
 
 // Auto-lock / lock screen controls
 function resetIdleTimer() {
   clearTimeout(idleTimer);
   if (state.pinHash && state.autoLock && !locked) {
-    idleTimer = setTimeout(() => lockNow(), IDLE_LOCK_MS);
+    idleTimer = setTimeout(() => lockNow(true), IDLE_LOCK_MS);
   }
 }
-function lockNow() {
+function lockNow(clearSession = true) {
   if (!state.pinHash || locked) return;
   locked = true;
   editing = null;
@@ -244,13 +189,47 @@ function lockNow() {
   fieldsPanel = null;
   pendingImport = null;
   queue = [];
+  qi = 0;
   clearTimeout(idleTimer);
+  if (clearSession) {
+    chrome.storage.session.set({ unlocked: false, stepper: null }).catch(() => {});
+    chrome.runtime.sendMessage({ type: 'widget:broadcast' }).catch(() => {});
+  }
   render();
 }
 document.addEventListener('pointerdown', resetIdleTimer);
 document.addEventListener('keydown', resetIdleTimer);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && state.pinHash && state.autoLock && !locked) lockNow();
+  if (document.hidden && state.pinHash && state.autoLock && !locked) lockNow(false);
+});
+
+// Sync if floating widget updates stepper or session lock state
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'session') return;
+  if (changes.unlocked && changes.unlocked.newValue === false && state.pinHash && !locked) {
+    lockNow(false);
+    return;
+  }
+  if (changes.stepper && !locked) {
+    resetIdleTimer();
+    const st = changes.stepper.newValue;
+    const prof = activeProfile();
+    if (st && st.active && st.profileId === prof.id) {
+      stepScope = st.scope || 'all';
+      const nextQ = buildQueue(stepScope);
+      if (st.index >= 0 && st.index < nextQ.length) {
+        queue = nextQ;
+        qi = st.index;
+        render();
+        return;
+      }
+    }
+    if (queue.length) {
+      queue = [];
+      qi = 0;
+      render();
+    }
+  }
 });
 
 // UI builders
@@ -325,43 +304,22 @@ function editForm(title, defs, data, visibleKeys, onSave, onDelete) {
   return form;
 }
 
-function buildQueue(scope = 'all') {
-  const prof = activeProfile();
-  const cDefs = activeContactDefs(prof);
-  const pDefs = activeFieldDefs(prof);
-  const q = [];
-  const pushContact = () => {
-    for (const c of cDefs) {
-      if (prof.contact[c.key]) {
-        q.push({ rowId: 'contact:' + c.key, label: 'Contact · ' + c.label, value: prof.contact[c.key] });
-      }
-    }
-  };
-  const pushPilgrims = () => {
-    prof.pilgrims.forEach((p, i) => {
-      if (scope === 'all' && p.selected === false) return;
-      if (scope !== 'all' && scope !== p.id) return;
-      const who = p.name || 'Person ' + (i + 1);
-      for (const f of pDefs) {
-        if (p[f.key]) q.push({ rowId: p.id + ':' + f.key, label: who + ' · ' + f.label, value: p[f.key] });
-      }
-    });
-  };
-  if (scope === 'contact') pushContact();
-  else if (scope !== 'all') pushPilgrims();
-  else if (prof.stepOrder === 'pilgrims-first') { pushPilgrims(); pushContact(); }
-  else { pushContact(); pushPilgrims(); }
-  return q;
-}
-
 function startStep(scope) {
-  queue = buildQueue(scope); qi = 0; editing = null; panel = null; fieldsPanel = null;
+  stepScope = scope;
+  queue = buildQueue(scope);
+  qi = 0;
+  editing = null;
+  panel = null;
+  fieldsPanel = null;
+  syncStepperSession();
   if (!queue.length) { toast('Nothing selected or filled to copy'); render(); return; }
   render();
 }
-function advance() {
+
+function advance(doneMsg) {
   qi++;
-  if (qi >= queue.length) { queue = []; toast('All fields done'); }
+  if (qi >= queue.length) { queue = []; qi = 0; toast(doneMsg || 'All fields done'); }
+  syncStepperSession();
   render();
 }
 
@@ -369,9 +327,9 @@ function stepper() {
   const item = queue[qi];
   return el('div', { class: 'stepper' },
     el('div', { class: 'txt' }, 'Next (' + (qi + 1) + ' of ' + queue.length + ')', el('b', {}, item.label)),
-    el('button', { id: 'stepNext', onclick: async () => { if (await copy(item.value, item.label)) advance(); } }, 'Copy and next'),
-    el('button', { onclick: advance }, 'Skip'),
-    el('button', { onclick: () => { queue = []; render(); } }, 'Stop'));
+    el('button', { id: 'stepNext', onclick: async () => { if (await copy(item.value, item.label)) advance('Copied ' + item.label + ' — all fields done'); } }, 'Copy and next'),
+    el('button', { onclick: () => advance() }, 'Skip'),
+    el('button', { onclick: () => { clearQueue(); render(); } }, 'Stop'));
 }
 
 async function copySummary() {
@@ -420,16 +378,28 @@ function movePilgrim(idx, delta) {
   if ((prof.pilgrims[idx].selected !== false) !== (prof.pilgrims[next].selected !== false)) return;
   const item = prof.pilgrims.splice(idx, 1)[0];
   prof.pilgrims.splice(next, 0, item);
-  queue = [];
+  clearQueue();
   persist();
   render();
 }
 
-// Inline panels (Profiles, Export passphrase, Import decrypt, PIN lock)
+function parseOriginPattern(raw) {
+  const txt = raw.trim();
+  if (!txt) return null;
+  try {
+    const u = new URL(txt.includes('://') ? txt : 'https://' + txt);
+    if (u.protocol !== 'https:') return null;
+    if (!u.hostname || !u.hostname.includes('.') || !/^[a-z0-9.-]+$/i.test(u.hostname)) return null;
+    if (u.hostname.startsWith('.') || u.hostname.endsWith('.') || u.hostname.includes('..')) return null;
+    return 'https://' + u.hostname + '/*';
+  } catch { return null; }
+}
+
+// Inline panels (Profiles, Floating widget, Export passphrase, Import decrypt, PIN lock)
 function profilesPanel() {
   const prof = activeProfile();
   const nameInp = el('input', { type: 'text', value: prof.name, autocomplete: 'off', maxlength: '40' });
-  const newInp = el('input', { type: 'text', placeholder: 'e.g. Parents, Tirupati Dec', autocomplete: 'off', maxlength: '40' });
+  const newInp = el('input', { type: 'text', placeholder: 'e.g. Parents, Group Trip', autocomplete: 'off', maxlength: '40' });
   return el('div', { class: 'card panel-card' },
     el('form', { onsubmit: e => {
       e.preventDefault();
@@ -452,14 +422,14 @@ function profilesPanel() {
           });
           state.profiles.push(copyProf);
           state.activeProfileId = copyProf.id;
-          panel = null; editing = null; queue = []; persist(); render(); toast('Profile duplicated');
+          panel = null; editing = null; clearQueue(); persist(); render(); toast('Profile duplicated');
         } }, 'Duplicate'),
         el('button', { type: 'button', disabled: state.profiles.length <= 1, onclick: () => {
           if (state.profiles.length <= 1) return;
           if (!confirm('Delete profile "' + prof.name + '"?')) return;
           state.profiles = state.profiles.filter(x => x.id !== prof.id);
           state.activeProfileId = state.profiles[0].id;
-          panel = null; editing = null; queue = []; persist(); render(); toast('Profile deleted');
+          panel = null; editing = null; clearQueue(); persist(); render(); toast('Profile deleted');
         } }, 'Delete')),
       field('New blank profile', newInp),
       el('div', { class: 'actions' },
@@ -468,9 +438,53 @@ function profilesPanel() {
           const np = makeProfile(newInp.value.trim() || 'Trip ' + (state.profiles.length + 1));
           state.profiles.push(np);
           state.activeProfileId = np.id;
-          panel = null; editing = null; queue = []; persist(); render(); toast('Profile created');
+          panel = null; editing = null; clearQueue(); persist(); render(); toast('Profile created');
         } }, 'Create blank'),
         el('button', { type: 'button', onclick: () => { panel = null; render(); } }, 'Close'))));
+}
+
+function widgetPanel() {
+  const siteInp = el('input', { type: 'text', placeholder: 'e.g. booking-site.com', autocomplete: 'off' });
+  const form = el('form', { onsubmit: async e => {
+    e.preventDefault();
+    const origin = parseOriginPattern(siteInp.value);
+    if (!origin) { toast('Enter a valid HTTPS website domain'); return; }
+    try {
+      const granted = await chrome.permissions.request({ origins: [origin] });
+      if (!granted) { toast('Permission was not granted'); return; }
+      await chrome.runtime.sendMessage({ type: 'widget:syncScripts', injectOrigins: [origin] });
+      await loadGrantedOrigins();
+      siteInp.value = '';
+      render();
+      toast('Floating widget enabled on ' + origin.replace('/*', ''));
+    } catch { toast('Could not enable widget for that domain'); }
+  } },
+    el('strong', {}, 'Floating widget (optional)'),
+    el('p', { class: 'hint' }, 'Pin a draggable copy box on specific HTTPS websites. YatriClip only asks permission for sites you add here.'),
+    field('Website domain (HTTPS)', siteInp),
+    el('div', { class: 'actions' },
+      el('button', { type: 'submit', class: 'primary' }, 'Enable on site'),
+      el('button', { type: 'button', onclick: () => { panel = null; render(); } }, 'Close')));
+
+  const card = el('div', { class: 'card panel-card' }, form);
+  if (grantedOrigins.length) {
+    card.append(el('strong', { style: 'display:block;margin:6px 0 4px;font-size:12.5px' }, 'Enabled sites'));
+    grantedOrigins.forEach(origin => {
+      card.append(el('div', { class: 'site-row' },
+        el('span', { title: origin }, origin.replace('/*', '')),
+        el('button', { type: 'button', onclick: async () => {
+          await chrome.runtime.sendMessage({ type: 'widget:syncScripts', injectOrigins: [origin] });
+          toast('Widget shown on open tabs');
+        } }, 'Show'),
+        el('button', { type: 'button', onclick: async () => {
+          await chrome.runtime.sendMessage({ type: 'widget:revokeOrigin', origin });
+          await loadGrantedOrigins();
+          render();
+          toast('Removed site permission');
+        } }, 'Remove')));
+    });
+  }
+  return card;
 }
 
 function exportPanel() {
@@ -525,66 +539,74 @@ function importDecryptPanel() {
 
 function pinPanel() {
   const hasPin = Boolean(state.pinHash);
-  const curInp = el('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Current PIN / passphrase' });
-  const newInp = el('input', { type: 'password', autocomplete: 'new-password', placeholder: hasPin ? 'New PIN (blank to keep)' : 'New PIN / passphrase' });
-  const confInp = el('input', { type: 'password', autocomplete: 'new-password', placeholder: 'Confirm new PIN' });
+  const curInp = el('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Current passphrase' });
+  const newInp = el('input', { type: 'password', autocomplete: 'new-password', placeholder: hasPin ? 'New passphrase (blank to keep)' : 'At least ' + MIN_LOCK_LEN + ' characters' });
+  const confInp = el('input', { type: 'password', autocomplete: 'new-password', placeholder: 'Confirm passphrase' });
   const autoChk = el('input', { type: 'checkbox', checked: state.autoLock });
 
   return el('div', { class: 'card panel-card' },
     el('form', { onsubmit: async e => {
       e.preventDefault();
       if (hasPin && !(await verifyPin(curInp.value, state.pinHash))) {
-        toast('Current PIN is incorrect'); return;
+        toast('Current passphrase is incorrect'); return;
       }
       const nextPin = newInp.value;
-      if (!hasPin && !nextPin) { toast('Enter a PIN or passphrase'); return; }
+      if (!hasPin && !nextPin) { toast('Enter a passphrase (at least ' + MIN_LOCK_LEN + ' characters)'); return; }
       if (nextPin) {
-        if (nextPin !== confInp.value) { toast('New PIN values do not match'); return; }
+        if (nextPin.length < MIN_LOCK_LEN) { toast('Use at least ' + MIN_LOCK_LEN + ' characters'); return; }
+        if (nextPin !== confInp.value) { toast('Passphrases do not match'); return; }
         state.pinHash = await hashPin(nextPin);
       }
       state.autoLock = autoChk.checked;
-      panel = null; persist(); resetIdleTimer(); render();
-      toast(hasPin && !nextPin ? 'Lock settings saved' : 'PIN lock enabled');
+      panel = null;
+      chrome.storage.session.set({ unlocked: true }).catch(() => {});
+      persist(); resetIdleTimer(); render();
+      toast(hasPin && !nextPin ? 'Lock settings saved' : 'Passphrase lock enabled');
     } },
-      el('strong', {}, hasPin ? 'PIN lock settings' : 'Set panel PIN lock'),
-      el('p', { class: 'hint' }, 'Locks the YatriClip view locally when you step away. Note: encrypted backups are separate.'),
-      hasPin ? field('Current PIN', curInp) : '',
-      field(hasPin ? 'New PIN (optional)' : 'PIN / passphrase', newInp),
-      field('Confirm PIN', confInp),
+      el('strong', {}, hasPin ? 'Panel lock settings' : 'Set panel lock'),
+      el('p', { class: 'hint' }, 'Hides the YatriClip UI locally behind a passphrase (6+ chars). Stays unlocked during the current browser session until you click Lock, restart Chrome, or go 5 min idle. Stored browser data remains unencrypted; use an export passphrase for encrypted backups.'),
+      hasPin ? field('Current passphrase', curInp) : '',
+      field(hasPin ? 'New passphrase (optional)' : 'Passphrase (min ' + MIN_LOCK_LEN + ' chars)', newInp),
+      field('Confirm passphrase', confInp),
       el('label', { class: 'check-label' }, autoChk, 'Auto-lock when hidden or after 5 min idle'),
       el('div', { class: 'actions' },
         el('button', { type: 'submit', class: 'primary' }, 'Save'),
         hasPin ? el('button', { type: 'button', onclick: async () => {
-          if (!(await verifyPin(curInp.value, state.pinHash))) { toast('Enter current PIN to remove lock'); return; }
-          state.pinHash = null; panel = null; clearTimeout(idleTimer); persist(); render(); toast('PIN lock removed');
-        } }, 'Remove PIN') : '',
+          if (!(await verifyPin(curInp.value, state.pinHash))) { toast('Enter current passphrase to remove lock'); return; }
+          state.pinHash = null; panel = null; clearTimeout(idleTimer);
+          chrome.storage.session.set({ unlocked: true }).catch(() => {});
+          persist(); render(); toast('Panel lock removed');
+        } }, 'Remove lock') : '',
         el('button', { type: 'button', onclick: () => { panel = null; render(); } }, 'Cancel'))));
 }
 
 function lockScreen() {
-  const inp = el('input', { id: 'unlockPin', type: 'password', autocomplete: 'current-password', placeholder: 'Enter PIN or passphrase' });
+  const inp = el('input', { id: 'unlockPin', type: 'password', autocomplete: 'current-password', placeholder: 'Enter passphrase' });
   return el('div', { class: 'card' },
     el('form', { onsubmit: async e => {
       e.preventDefault();
       if (await verifyPin(inp.value, state.pinHash)) {
         locked = false;
+        await chrome.storage.session.set({ unlocked: true }).catch(() => {});
+        chrome.runtime.sendMessage({ type: 'widget:broadcast' }).catch(() => {});
         resetIdleTimer();
         render();
       } else {
         inp.value = '';
         inp.focus();
-        toast('Incorrect PIN');
+        toast('Incorrect passphrase');
       }
     } },
       el('strong', {}, 'YatriClip is locked'),
-      el('p', { class: 'hint' }, 'Enter your PIN or passphrase to view saved details.'),
-      field('PIN / passphrase', inp),
+      el('p', { class: 'hint' }, 'Enter your passphrase to view saved details.'),
+      field('Passphrase', inp),
       el('div', { class: 'actions' },
         el('button', { type: 'submit', class: 'primary' }, 'Unlock'),
         el('button', { type: 'button', class: 'link danger', onclick: () => {
-          if (!confirm('Forgot PIN? Delete all saved profiles and clear the PIN lock?')) return;
+          if (!confirm('Forgot passphrase? Delete all saved profiles and clear the panel lock?')) return;
           state = defaultState();
-          locked = false; queue = []; editing = null; panel = null;
+          locked = false; queue = []; qi = 0; editing = null; panel = null; fieldsPanel = null;
+          chrome.storage.session.set({ unlocked: true, stepper: null }).catch(() => {});
           persist(); render(); toast('All data cleared');
         } }, 'Clear all data'))));
 }
@@ -592,9 +614,10 @@ function lockScreen() {
 function render() {
   app.replaceChildren();
   const hasPin = Boolean(state.pinHash);
+  floatBtn.hidden = locked;
   lockNowBtn.hidden = locked || !hasPin;
   pinBtn.hidden = locked;
-  pinBtn.textContent = hasPin ? 'PIN settings' : 'PIN lock';
+  pinBtn.textContent = hasPin ? 'Lock settings' : 'Panel lock';
   footerEl.hidden = locked;
 
   if (locked) {
@@ -608,7 +631,7 @@ function render() {
   // Profile bar
   const sel = el('select', { 'aria-label': 'Trip profile', onchange: e => {
     state.activeProfileId = e.target.value;
-    editing = null; panel = null; fieldsPanel = null; queue = [];
+    editing = null; panel = null; fieldsPanel = null; clearQueue();
     persist(); render();
   } }, state.profiles.map(p => el('option', { value: p.id }, p.name)));
   sel.value = activeProfile().id;
@@ -617,6 +640,7 @@ function render() {
     el('button', { onclick: () => { panel = panel === 'profiles' ? null : 'profiles'; editing = null; fieldsPanel = null; render(); } }, 'Profiles')));
 
   if (panel === 'profiles') app.append(profilesPanel());
+  else if (panel === 'widget') app.append(widgetPanel());
   else if (panel === 'export') app.append(exportPanel());
   else if (panel === 'import-decrypt') app.append(importDecryptPanel());
   else if (panel === 'pin') app.append(pinPanel());
@@ -627,7 +651,7 @@ function render() {
 
   // Top quick bar: primary stepper & summary + layout order
   const orderSel = el('select', { 'aria-label': 'Layout and step order', onchange: e => {
-    prof.stepOrder = e.target.value; queue = []; persist(); render();
+    prof.stepOrder = e.target.value; clearQueue(); persist(); render();
   } },
     el('option', { value: 'contact-first' }, 'Contact first'),
     el('option', { value: 'pilgrims-first' }, 'Pilgrims first'));
@@ -647,11 +671,11 @@ function render() {
     if (fieldsPanel === 'contact') {
       app.append(el('div', { class: 'card' },
         el('strong', { style: 'display:block;margin-bottom:6px;font-size:12.5px' }, 'Show contact fields'),
-        fieldToggleGroup(CONTACT, prof.visibleContactFields, next => { prof.visibleContactFields = next; queue = []; persist(); render(); })));
+        fieldToggleGroup(CONTACT, prof.visibleContactFields, next => { prof.visibleContactFields = next; clearQueue(); persist(); render(); })));
     }
     if (editing === 'contact') {
       app.append(el('div', { class: 'card' }, editForm('Edit contact', CONTACT, prof.contact, prof.visibleContactFields,
-        (d, vis) => { prof.contact = d; prof.visibleContactFields = vis; editing = null; queue = []; persist(); render(); })));
+        (d, vis) => { prof.contact = d; prof.visibleContactFields = vis; editing = null; clearQueue(); persist(); render(); })));
     } else {
       const card = el('div', { class: 'card' });
       cDefs.forEach(c => card.append(valueRow(c.label, prof.contact[c.key], false, c.label.toLowerCase(), 'contact:' + c.key)));
@@ -668,8 +692,8 @@ function render() {
     const pTools = [el('button', { class: 'link', onclick: () => { fieldsPanel = fieldsPanel === 'pilgrims' ? null : 'pilgrims'; render(); } }, 'Fields')];
     if (prof.pilgrims.length) {
       pTools.push(
-        el('button', { class: 'link', onclick: () => { prof.pilgrims.forEach(p => { p.selected = true; }); queue = []; persist(); render(); } }, 'All'),
-        el('button', { class: 'link', onclick: () => { prof.pilgrims.forEach(p => { p.selected = false; }); queue = []; persist(); render(); } }, 'None'));
+        el('button', { class: 'link', onclick: () => { prof.pilgrims.forEach(p => { p.selected = true; }); clearQueue(); persist(); render(); } }, 'All'),
+        el('button', { class: 'link', onclick: () => { prof.pilgrims.forEach(p => { p.selected = false; }); clearQueue(); persist(); render(); } }, 'None'));
     }
     app.append(el('div', { class: 'section-head' },
       el('h2', {}, 'Pilgrims (' + selectedCount + '/' + prof.pilgrims.length + ' selected)'),
@@ -677,7 +701,7 @@ function render() {
     if (fieldsPanel === 'pilgrims') {
       app.append(el('div', { class: 'card' },
         el('strong', { style: 'display:block;margin-bottom:6px;font-size:12.5px' }, 'Show pilgrim fields'),
-        fieldToggleGroup(FIELDS, prof.visibleFields, next => { prof.visibleFields = next; queue = []; persist(); render(); })));
+        fieldToggleGroup(FIELDS, prof.visibleFields, next => { prof.visibleFields = next; clearQueue(); persist(); render(); })));
     }
 
     if (!prof.pilgrims.length && editing !== 'new') {
@@ -694,8 +718,8 @@ function render() {
       }
       if (editing === p.id) {
         app.append(el('div', { class: 'card' }, editForm('Edit ' + title, FIELDS, p, prof.visibleFields,
-          (d, vis) => { Object.assign(p, d); prof.visibleFields = vis; editing = null; queue = []; persist(); render(); },
-          () => { if (confirm('Delete ' + title + '?')) { prof.pilgrims = prof.pilgrims.filter(x => x.id !== p.id); editing = null; queue = []; persist(); render(); } })));
+          (d, vis) => { Object.assign(p, d); prof.visibleFields = vis; editing = null; clearQueue(); persist(); render(); },
+          () => { if (confirm('Delete ' + title + '?')) { prof.pilgrims = prof.pilgrims.filter(x => x.id !== p.id); editing = null; clearQueue(); persist(); render(); } })));
         return;
       }
       const prevSameGroup = i > 0 && ((prof.pilgrims[i - 1].selected !== false) === isSel);
@@ -704,7 +728,7 @@ function render() {
         onchange: e => {
           p.selected = e.target.checked;
           partitionPilgrims(prof);
-          queue = [];
+          clearQueue();
           persist();
           render();
         } });
@@ -726,7 +750,7 @@ function render() {
           prof.pilgrims.push({ id: crypto.randomUUID(), ...d, selected: true });
           partitionPilgrims(prof);
           prof.visibleFields = vis;
-          editing = null; queue = []; persist(); render();
+          editing = null; clearQueue(); persist(); render();
         })));
     } else {
       app.append(el('div', { class: 'actions' },
@@ -768,13 +792,20 @@ function applyImportedBackup(d) {
     pinHash: state.pinHash,
     autoLock: state.autoLock
   };
-  queue = []; editing = null; panel = null; fieldsPanel = null;
+  clearQueue(); editing = null; panel = null; fieldsPanel = null;
   persist(); render();
   toast(truncated ? 'Imported up to ' + MAX_PILGRIMS + ' people per profile' : 'Backup imported');
 }
 
 // Header & Footer bindings
-lockNowBtn.addEventListener('click', lockNow);
+floatBtn.addEventListener('click', async () => {
+  if (locked) return;
+  await loadGrantedOrigins();
+  panel = panel === 'widget' ? null : 'widget';
+  editing = null; fieldsPanel = null;
+  render();
+});
+lockNowBtn.addEventListener('click', () => lockNow(true));
 pinBtn.addEventListener('click', () => {
   if (locked) return;
   panel = panel === 'pin' ? null : 'pin';
@@ -808,13 +839,27 @@ document.getElementById('importFile').addEventListener('change', async e => {
 document.getElementById('clearBtn').addEventListener('click', () => {
   if (!confirm('Delete all saved profiles and details from this browser?')) return;
   state = { ...defaultState(), pinHash: state.pinHash, autoLock: state.autoLock };
-  queue = []; editing = null; panel = null; fieldsPanel = null; pendingImport = null;
+  clearQueue(); editing = null; panel = null; fieldsPanel = null; pendingImport = null;
   persist(); render(); toast('All data cleared');
 });
 
-chrome.storage.local.get('data', v => {
-  state = normalizeState(v.data);
-  if (state.pinHash) locked = true;
+Promise.all([
+  chrome.storage.local.get('data'),
+  chrome.storage.session.get(['unlocked', 'stepper']),
+  loadGrantedOrigins()
+]).then(([localRes, sessionRes]) => {
+  state = normalizeState(localRes.data);
+  if (state.pinHash) locked = sessionRes.unlocked !== true;
+  else chrome.storage.session.set({ unlocked: true }).catch(() => {});
+
+  if (!locked && sessionRes.stepper && sessionRes.stepper.active && sessionRes.stepper.profileId === activeProfile().id) {
+    stepScope = sessionRes.stepper.scope || 'all';
+    const nextQ = buildQueue(stepScope);
+    if (sessionRes.stepper.index >= 0 && sessionRes.stepper.index < nextQ.length) {
+      queue = nextQ;
+      qi = sessionRes.stepper.index;
+    }
+  }
   resetIdleTimer();
   render();
 });

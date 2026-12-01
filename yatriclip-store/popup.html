@@ -10,8 +10,9 @@
     <div class="header-top">
       <h1>YatriClip</h1>
       <div class="header-btns">
+        <button id="floatBtn" class="link">Float widget</button>
         <button id="lockNowBtn" class="link" hidden>Lock</button>
-        <button id="pinBtn" class="link">PIN lock</button>
+        <button id="pinBtn" class="link">Panel lock</button>
       </div>
     </div>
     <p>Click a value to copy it, then paste it into the form yourself. Details stay on this device.</p>
@@ -24,6 +25,7 @@
   </footer>
   <input type="file" id="importFile" accept=".json,application/json" hidden>
   <div id="toast" role="status" aria-live="polite"></div>
+  <script src="shared.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

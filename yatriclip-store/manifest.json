@@ -1,13 +1,17 @@
 {
   "manifest_version": 3,
   "name": "YatriClip",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "minimum_chrome_version": "116",
-  "description": "Save pilgrim details on your device and copy each value with one click. Does not read or change any web page.",
+  "description": "Save pilgrim details on your device and copy values in one click from the side panel or an optional floating widget.",
   "permissions": [
     "storage",
     "clipboardWrite",
-    "sidePanel"
+    "sidePanel",
+    "scripting"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
   ],
   "background": {
     "service_worker": "background.js"

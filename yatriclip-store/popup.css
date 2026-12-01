@@ -56,6 +56,11 @@ button.link.danger { color: var(--danger); }
 .order-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); margin: 6px 2px 2px; }
 .order-row select { padding: 4px 6px; font-size: 12.5px; }
 .sub-label { font-size: 11.5px; color: var(--muted); margin: 10px 4px 4px; font-weight: 600; }
+.preset-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip-btn { font-size: 12px; padding: 3px 8px; border-radius: 14px; background: var(--bg); }
+.site-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line); }
+.site-row:first-of-type { border-top: 0; }
+.site-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
 .stepper { position: sticky; top: 0; z-index: 2; margin: 0 -12px 8px; padding: 10px 16px; background: var(--accent); color: var(--accent-ink);
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-bottom: 3px solid var(--mark); }
 .stepper .txt { flex: 1 1 100%; min-width: 0; font-size: 13px; }

@@ -18,13 +18,13 @@
 <p>YatriClip keeps the details you enter on your own device. It does not send them anywhere. The developer cannot see them.</p>
 
 <h2>What the extension stores</h2>
-<p>Only what you type into it: mobile number, email, city, state, country, pincode, and for each pilgrim a name, age, gender, ID type, and ID number. All of this is saved in your browser using Chrome's local extension storage (<code>chrome.storage.local</code>) on your device. It is not encrypted by the extension.</p>
+<p>Only what you type into it: mobile number, email, city, state, country, pincode, and for each pilgrim a name, age, gender, ID type, and ID number. All of this is saved in your browser using Chrome's local extension storage (<code>chrome.storage.local</code>) on your device, and is not encrypted in local storage. If you use the optional floating widget, its screen position is saved in <code>chrome.storage.local</code>, and temporary stepper/unlock state is stored in <code>chrome.storage.session</code> (cleared when the browser closes).</p>
 
 <h2>What the extension does not do</h2>
 <ul>
   <li>It does not collect, transmit, sell, or share your data with the developer or any third party.</li>
   <li>It makes no network requests and uses no analytics, advertising, or tracking.</li>
-  <li>It does not read, change, or interact with any web page, and it requests no website permissions.</li>
+  <li>It does not read, fill, or collect data from any web page. By default it requests no website permissions; only if you choose to enable the optional floating copy widget for a specific HTTPS domain does Chrome ask permission for that site solely to display the draggable copy box.</li>
   <li>It does not run remotely hosted code.</li>
 </ul>
 
@@ -32,7 +32,7 @@
 <p>When you click a Copy button, the extension places that one value on your system clipboard so you can paste it yourself. It does not read your clipboard.</p>
 
 <h2>Backups and optional lock</h2>
-<p>The Export backup feature saves a JSON file to your computer—either plain text or AES-GCM encrypted if you enter a passphrase. Unencrypted backups contain everything you entered, including ID numbers, so keep them private and delete them when no longer needed. Import backup only reads a file you choose, on your device. If you enable the optional panel PIN lock, only a salted PBKDF2-SHA256 hash of your passphrase is stored locally to lock the interface.</p>
+<p>The Export backup feature saves a JSON file to your computer—either plain text or AES-GCM encrypted if you enter a passphrase. Unencrypted backups contain everything you entered, including ID numbers, so keep them private and delete them when no longer needed. Import backup only reads a file you choose, on your device. If you enable the optional panel lock, only a salted PBKDF2-SHA256 hash of your passphrase is stored locally to hide the interface.</p>
 
 <h2>Deleting your data</h2>
 <p>Use "Clear all data" inside the extension, or remove the extension from Chrome. Either permanently deletes the stored details from your browser.</p>
@@ -41,7 +41,7 @@
 <p>The extension is not directed at children and does not knowingly collect data from them. Because it stores only what an adult user enters locally, it holds no data about anyone unless you add it.</p>
 
 <h2>Not affiliated</h2>
-<p>YatriClip is an independent tool. It is not affiliated with, endorsed by, or connected to Tirumala Tirupati Devasthanams or any temple authority.</p>
+<p>YatriClip is an independent tool. It is not affiliated with, endorsed by, or connected to any temple authority or booking website.</p>
 
 <h2>Changes</h2>
 <p>If this policy changes, the updated version will be posted at this address with a new effective date.</p>
