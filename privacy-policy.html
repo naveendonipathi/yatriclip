@@ -5,48 +5,101 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>YatriClip – Privacy Policy</title>
 <style>
-  body { font: 16px/1.6 system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; color: #12302f; }
-  h1 { font-size: 1.6rem; } h2 { font-size: 1.15rem; margin-top: 1.8rem; }
-  @media (prefers-color-scheme: dark) { body { background: #0f1c1c; color: #e6f0ee; } }
+  body { font: 16px/1.6 system-ui, sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; color: #12302f; }
+  h1 { font-size: 1.6rem; margin-bottom: 0.25rem; }
+  h2 { font-size: 1.15rem; margin-top: 1.8rem; }
+  .meta { color: #476260; margin-top: 0; }
+  code { font-size: 0.92em; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #0f1c1c; color: #e6f0ee; }
+    .meta { color: #9db7b5; }
+  }
 </style>
 </head>
 <body>
-<h1>YatriClip – Privacy Policy</h1>
-<p>Effective date: December 1, 2026</p>
+<h1>YatriClip Privacy Policy</h1>
+<p class="meta">Last updated: 18 December 2026</p>
 
-<h2>Summary</h2>
-<p>YatriClip keeps the details you enter on your own device. It does not send them anywhere. The developer cannot see them.</p>
+<p>YatriClip (&ldquo;the app&rdquo;) is a local-first clipboard stepper and traveler vault for Android, with an accompanying browser extension for desktop Chrome. This policy explains what information YatriClip handles and how. The short version: your data stays on your device. The developer does not collect it, and YatriClip has no internet access or backend servers.</p>
 
-<h2>What the extension stores</h2>
-<p>Only what you type into it: mobile number, email, city, state, country, pincode, and for each pilgrim a name, age, gender, ID type, and ID number. All of this is saved in your browser using Chrome's local extension storage (<code>chrome.storage.local</code>) on your device, and is not encrypted in local storage. If you use the optional floating widget, its screen position is saved in <code>chrome.storage.local</code>, and temporary stepper/unlock state is stored in <code>chrome.storage.session</code> (cleared when the browser closes).</p>
+<h2>1. Who we are</h2>
+<p>YatriClip is published by Naveen Donipathi. Contact: <a href="mailto:naveendonipathi@gmail.com">naveendonipathi@gmail.com</a>.</p>
 
-<h2>What the extension does not do</h2>
+<h2>2. Information stored locally on your device</h2>
+<p>YatriClip stores only what you enter, configure, or import into it on your device:</p>
 <ul>
-  <li>It does not collect, transmit, sell, or share your data with the developer or any third party.</li>
-  <li>It makes no network requests and uses no analytics, advertising, or tracking.</li>
-  <li>It does not read, fill, or collect data from any web page. By default it requests no website permissions; only if you choose to enable the optional floating copy widget for a specific HTTPS domain does Chrome ask permission for that site solely to display the draggable copy box.</li>
-  <li>It does not run remotely hosted code.</li>
+  <li>Traveler details you enter, such as names, age, gender, mobile number, email, address, and ID numbers (for example Aadhaar, PAN, or passport numbers).</li>
+  <li>Trip profiles, field visibility, step order, card collapse states, and display/privacy preferences (including optional screen privacy mode).</li>
+  <li>Optional lock settings: a salted PBKDF2-SHA256 hash of your passphrase (never the passphrase itself) and, on Android, local failed-unlock attempt count and cooldown timer metadata (<code>yatriclip_unlock_throttle</code>).</li>
+</ul>
+<p>The developer cannot see, access, or recover this information.</p>
+
+<h2>3. No collection, no sharing, no tracking</h2>
+<ul>
+  <li>YatriClip makes no network requests. The Android app does not request the <code>INTERNET</code> permission.</li>
+  <li>YatriClip contains no advertising, analytics, crash-reporting, or other third-party tracking code, and runs no remotely hosted code.</li>
+  <li>We do not collect, sell, share, or transfer your data to anyone.</li>
 </ul>
 
-<h2>Clipboard</h2>
-<p>When you click a Copy button, the extension places that one value on your system clipboard so you can paste it yourself. It does not read your clipboard.</p>
+<h2>4. Android app: storage, security, and transfer rules</h2>
+<ul>
+  <li>Saved traveler data is encrypted at rest with AES-256-GCM using a key held in the Android Keystore.</li>
+  <li>If your device&rsquo;s Keystore is unavailable, the Android app falls back to an app-private key and shows you a warning; data remains inside the app&rsquo;s private storage.</li>
+  <li>You can add an optional passphrase lock (6+ characters) and biometric unlock. The lock hides the app&rsquo;s screens on your device&mdash;it is a local UI lock, not a replacement for your phone&rsquo;s own lock screen. Failed-unlock attempt counts and cooldown deadlines are stored locally to rate-limit guesses.</li>
+  <li>Android cloud backup and device-to-device transfer are disabled (<code>allowBackup=&quot;false&quot;</code> and <code>dataExtractionRules</code> exclude app data).</li>
+  <li>No method of storage is perfectly secure, and we cannot guarantee absolute security.</li>
+</ul>
 
-<h2>Backups and optional lock</h2>
-<p>The Export backup feature saves a JSON file to your computer—either plain text or AES-GCM encrypted if you enter a passphrase. Unencrypted backups contain everything you entered, including ID numbers, so keep them private and delete them when no longer needed. Import backup only reads a file you choose, on your device. If you enable the optional panel lock, only a salted PBKDF2-SHA256 hash of your passphrase is stored locally to hide the interface.</p>
+<h2>5. Clipboard</h2>
+<p>When you tap Copy or use the floating stepper, the single selected value is placed on your system clipboard so you can paste it into another app. YatriClip does not read your clipboard.</p>
+<ul>
+  <li>On Android 13+, sensitive ID values are flagged with Android&rsquo;s sensitive-clipboard flag (<code>EXTRA_IS_SENSITIVE</code>).</li>
+  <li>On Android, YatriClip attempts a best-effort clear of sensitive clipboard entries after about 45 seconds, and clears sensitive clipboard data immediately when you lock the app or run <strong>Clear all data</strong>. Finishing the final queue item or tapping <strong>Stop</strong> leaves the last copied value available briefly so you can finish pasting until the timer runs.</li>
+  <li>While a value is on the clipboard, other apps, keyboards, or clipboard managers on your device may be able to read it.</li>
+</ul>
 
-<h2>Deleting your data</h2>
-<p>Use "Clear all data" inside the extension, or remove the extension from Chrome. Either permanently deletes the stored details from your browser.</p>
+<h2>6. Android app permissions</h2>
+<ul>
+  <li><strong>Display over other apps</strong> (<code>SYSTEM_ALERT_WINDOW</code>): displays the optional draggable floating stepper window above your booking apps. You grant it in system settings and can revoke it at any time.</li>
+  <li><strong>Foreground service and notifications</strong> (<code>FOREGROUND_SERVICE_SPECIAL_USE</code>, <code>POST_NOTIFICATIONS</code>): keeps the floating stepper running when started by you and shows persistent <strong>Show / Hide</strong> and <strong>Stop</strong> controls.</li>
+  <li><strong>Biometric</strong> (<code>USE_BIOMETRIC</code>): lets you unlock the app UI with your device fingerprint or face if you enable it in lock settings.</li>
+</ul>
+<p>The Android app does not scan or read your contacts, location, camera, microphone, SMS, other apps&rsquo; content, or device storage; it accesses only a specific backup file you explicitly pick through Android&rsquo;s system file picker when importing. The optional Quick Settings tile (<strong>YatriClip Float</strong>) only opens or toggles your user-requested overlay.</p>
 
-<h2>Children</h2>
-<p>The extension is not directed at children and does not knowingly collect data from them. Because it stores only what an adult user enters locally, it holds no data about anyone unless you add it.</p>
+<h2>7. Backups and sharing you start</h2>
+<p>You can export a JSON backup file to storage or share it with another app via Android&rsquo;s system share sheet. You choose the destination, and that recipient app&rsquo;s privacy policy applies once shared.</p>
+<ul>
+  <li>Backups can be encrypted with PBKDF2-SHA256 + AES-GCM using a passphrase (minimum 6 characters on Android). Share requires encryption; before saving a plain-text backup, the Android app shows an explicit warning and confirmation dialog.</li>
+  <li>Temporary files prepared for Android sharing are stored in the app&rsquo;s private cache and deleted automatically within a few minutes, or on the next app launch, lock, or data wipe.</li>
+  <li>Import only reads a backup file you explicitly choose on your device. Backup files you export remain under your control&mdash;delete them yourself when no longer needed.</li>
+</ul>
 
-<h2>Not affiliated</h2>
-<p>YatriClip is an independent tool. It is not affiliated with, endorsed by, or connected to any temple authority or booking website.</p>
+<h2>8. Retention and deletion</h2>
+<p>Data stays on your device until you delete it. On Android:</p>
+<ul>
+  <li>Using <strong>Clear all data</strong> inside the unlocked app erases saved traveler profiles, backup recovery copies (<code>.bak</code> and <code>.unreadable</code> files), cached exports, attachments directory, and UI/overlay preferences, while preserving your panel lock settings if enabled.</li>
+  <li>Resetting via <strong>Clear all</strong> on the lock screen (forgotten passphrase) or uninstalling the app removes all local vault files, lock settings, and fallback keys from your device.</li>
+  <li>Backup files you previously exported to external storage or shared to other apps are not removed by clearing app data or uninstalling.</li>
+</ul>
 
-<h2>Changes</h2>
-<p>If this policy changes, the updated version will be posted at this address with a new effective date.</p>
+<h2>9. Chrome browser extension (desktop)</h2>
+<p>If you also use the YatriClip Chrome extension on desktop:</p>
+<ul>
+  <li>Details are saved locally in Chrome extension storage (<code>chrome.storage.local</code>) and are not encrypted in browser storage; temporary stepper and unlock state live in <code>chrome.storage.session</code> (cleared when the browser closes). Avoid using it on a shared computer and use <strong>Clear all data</strong> when finished.</li>
+  <li>By default the extension requests zero website permissions and does not read web page content or auto-fill forms. Only if you explicitly opt in to the floating widget for a specific HTTPS site does Chrome request permission for that domain solely to render the copy-only box.</li>
+  <li>Using <strong>Clear all data</strong> in the extension or removing it from Chrome permanently deletes stored details from your browser.</li>
+</ul>
 
-<h2>Contact</h2>
-<p>Questions: naveendonipathi@gmail.com</p>
+<h2>10. Children</h2>
+<p>YatriClip is not directed at children and does not knowingly collect data from them. If you enter details about minors travelling with you, you remain responsible for doing so lawfully and securely on your own device.</p>
+
+<h2>11. Your rights</h2>
+<p>Because your data never leaves your device, you already have full control over it: view, edit, export, or delete it directly inside YatriClip. For any questions or requests regarding this policy, contact <a href="mailto:naveendonipathi@gmail.com">naveendonipathi@gmail.com</a>.</p>
+
+<h2>12. Not affiliated</h2>
+<p>YatriClip is an independent tool. It is not affiliated with, endorsed by, or connected to any temple authority, government body, or booking website.</p>
+
+<h2>13. Changes to this policy</h2>
+<p>If YatriClip&rsquo;s data practices change&mdash;for example, if optional paid features or sync are introduced in a future version&mdash;we will update this policy at this address and update the store listing disclosures before the change takes effect. The date at the top shows when this policy was last revised.</p>
 </body>
 </html>
